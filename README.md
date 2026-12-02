@@ -103,6 +103,11 @@ JSON contains the configured threshold, total number of failed attempts, number 
       "ip": "192.0.2.10",
       "failed_attempts": 5,
       "alert": true
+    },
+    {
+      "ip": "198.51.100.15",
+      "failed_attempts": 1,
+      "alert": false
     }
   ]
 }
@@ -136,6 +141,10 @@ Every push and pull request targeting `main` triggers the GitHub Actions workflo
 ```text
 python-soc-log-analyzer/
 ├── .github/
+│   ├── ISSUE_TEMPLATE/
+│   │   ├── bug_report.md
+│   │   └── feature_request.md
+│   ├── PULL_REQUEST_TEMPLATE.md
 │   └── workflows/
 │       └── tests.yml
 ├── auth.log
