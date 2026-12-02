@@ -1,0 +1,7 @@
+Dec 02 10:15:21 server sshd[1024]: Failed password for root from 192.0.2.10 port 51234 ssh2
+Dec 02 10:15:25 server sshd[1025]: Failed password for root from 192.0.2.10 port 51235 ssh2
+Dec 02 10:15:30 server sshd[1026]: Failed password for admin from 192.0.2.10 port 51236 ssh2
+Dec 02 10:16:10 server sshd[1027]: Failed password for user from 198.51.100.15 port 51237 ssh2
+Dec 02 10:16:15 server sshd[1028]: Failed password for root from 192.0.2.10 port 51238 ssh2
+Dec 02 10:16:20 server sshd[1029]: Failed password for root from 192.0.2.10 port 51239 ssh2
+Dec 02 10:17:00 server sshd[1030]: Accepted password for leyla from 203.0.113.20 port 51240 ssh2
