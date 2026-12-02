@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Iterable
 
 FAILED_LOGIN_PATTERN = re.compile(
-    r"Failed password for (?:invalid user )?.+? from (?P<ip>\\S+)",
+    r"Failed password for (?:invalid user )?.+? from (?P<ip>\S+)",
     re.IGNORECASE,
 )
 DEFAULT_THRESHOLD = 5
