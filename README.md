@@ -6,7 +6,7 @@
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Security](https://img.shields.io/badge/Focus-Blue%20Team%20%7C%20SOC-0A7B55)](#)
-[![Tests](https://img.shields.io/badge/Tests- unittest-2088FF?logo=githubactions&logoColor=white)](#testing)
+[![CI](https://github.com/leylaahaciyeva707/python-soc-log-analyzer/actions/workflows/tests.yml/badge.svg)](https://github.com/leylaahaciyeva707/python-soc-log-analyzer/actions/workflows/tests.yml)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 </div>
