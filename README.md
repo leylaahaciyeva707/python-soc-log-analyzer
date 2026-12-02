@@ -2,10 +2,10 @@
 
 # 🛡️ Python SOC Log Analyzer
 
-**A lightweight Blue Team utility for identifying repeated failed SSH logins from authentication logs.**
+**A lightweight Blue Team command-line tool for detecting repeated SSH authentication failures.**
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Security](https://img.shields.io/badge/Focus-Blue%20Team%20%7C%20SOC-0A7B55)](#)
+[![Blue Team](https://img.shields.io/badge/Focus-Blue%20Team%20%7C%20SOC-0A7B55)](#)
 [![CI](https://github.com/leylaahaciyeva707/python-soc-log-analyzer/actions/workflows/tests.yml/badge.svg)](https://github.com/leylaahaciyeva707/python-soc-log-analyzer/actions/workflows/tests.yml)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -13,62 +13,66 @@
 
 ---
 
-## Overview
+## Project overview
 
-Python SOC Log Analyzer is an educational security tool that parses SSH authentication logs, groups failed password attempts by source IP address, and highlights sources that reach a configurable threshold.
+Python SOC Log Analyzer parses SSH authentication logs, counts failed password attempts by source IP, and flags sources that meet a configurable threshold. It is designed as a small, reproducible Blue Team project that demonstrates practical log-analysis and Python automation skills.
 
-It demonstrates practical SOC foundations: log parsing, IP address validation, Python collections, command-line interfaces, JSON reporting, unit testing, and continuous integration.
+**Use case:** A SOC analyst receives an SSH authentication log and needs a quick first-pass view of repeated login failures before investigating the relevant source addresses.
 
-> **Important:** An alert is a triage signal, not proof of malicious activity or system compromise. This project is a learning tool, not an enterprise SIEM replacement.
+> Alerts are triage indicators, not proof of malicious activity or system compromise. This educational utility is not a replacement for a SIEM or endpoint security platform.
 
-## Features
+## Key capabilities
 
-- Parses SSH-style `Failed password` events.
-- Groups attempts by validated IPv4 and IPv6 source addresses.
-- Ignores successful logins, unrelated events, and invalid IP values.
-- Configurable alert threshold and displayed result count.
-- Console summary with clear alert indicators.
-- Optional JSON report for downstream analysis.
-- Unit tests for parsing, validation, reporting, CLI behavior, and edge cases.
-- GitHub Actions CI across supported Python versions.
+- **SSH event parsing:** identifies `Failed password` events in common Linux authentication log lines.
+- **IPv4 and IPv6 validation:** rejects malformed addresses and normalizes valid addresses before counting.
+- **Threshold-based detection:** highlights source IPs whose failed-login count reaches a configurable threshold.
+- **Analyst-friendly output:** prints a readable console summary with total events and alert counts.
+- **JSON export:** produces structured output for scripts and downstream processing.
+- **CSV export:** creates a spreadsheet-friendly source summary.
+- **Automation-friendly exit code:** optional `--fail-on-alert` returns exit status `1` when an alert is present.
+- **Automated tests and CI:** unit tests run on Python 3.11, 3.12, and 3.13 through GitHub Actions.
 
-## Requirements
+## Technology
 
-- Python 3.11 or newer
-- No third-party Python packages required
+- Python 3.11+
+- Python standard library only (`argparse`, `ipaddress`, `re`, `collections`, `json`, `csv`, `unittest`)
+- GitHub Actions
+
+No third-party runtime dependencies are required.
 
 ## Quick start
-
-Clone the repository and enter the project directory:
 
 ```bash
 git clone https://github.com/leylaahaciyeva707/python-soc-log-analyzer.git
 cd python-soc-log-analyzer
-```
-
-Run the sample log:
-
-```bash
 python log_analyzer.py
 ```
 
-Use a different log file and threshold:
+Use a real authentication log file on a Linux system where you have permission to read it:
 
 ```bash
 python log_analyzer.py --file /var/log/auth.log --threshold 5
 ```
 
-Display the top 20 sources and export a JSON report:
+On some distributions, authentication events may be stored in `/var/log/secure`. On Windows, use `py` instead of `python` if that is your configured launcher.
 
-```bash
-python log_analyzer.py --file auth.log --threshold 5 --top 20 --json report.json
-```
+## Usage examples
 
-On Windows, use `py` instead of `python` if that is your configured Python launcher.
+| Goal | Command |
+|---|---|
+| Analyze a custom log | `python log_analyzer.py --file auth.log` |
+| Set alert threshold | `python log_analyzer.py --threshold 3` |
+| Show top 20 source IPs | `python log_analyzer.py --top 20` |
+| Export JSON | `python log_analyzer.py --json report.json` |
+| Export CSV | `python log_analyzer.py --csv report.csv` |
+| Export both formats | `python log_analyzer.py --json report.json --csv report.csv` |
+| Return non-zero when an alert exists | `python log_analyzer.py --fail-on-alert` |
+
+All options can be combined. Run `python log_analyzer.py --help` to see the complete command-line reference.
 
 ## Example output
 
-The exact results depend on the input log. A sample alert looks like:
+The committed `auth.log` contains synthetic documentation IP addresses only. With the default threshold of five, the output includes:
 
 ```text
 SOC LOG ANALYZER
@@ -78,26 +82,54 @@ Failed login events: 6
 Alert threshold: 5
 
 Failed login attempts by source:
-192.0.2.10                                  5  [ALERT: threshold reached]
-198.51.100.15                               1
+192.0.2.10                                    5  [ALERT: threshold reached]
+198.51.100.15                                 1
 
 Sources at or above threshold: 1
 Note: Alerts are triage indicators and require analyst investigation.
 ```
 
-The IP ranges in the sample log are reserved for documentation and examples; they are not real public attacker addresses.
+## JSON and CSV reports
+
+JSON contains the configured threshold, total number of failed attempts, number of alerting sources, and a per-IP breakdown:
+
+```json
+{
+  "threshold": 5,
+  "total_failed_attempts": 6,
+  "alert_sources": 1,
+  "sources": [
+    {
+      "ip": "192.0.2.10",
+      "failed_attempts": 5,
+      "alert": true
+    }
+  ]
+}
+```
+
+CSV contains `source_ip`, `failed_attempts`, and `alert` columns, making it easy to inspect results in spreadsheet tools.
+
+## Detection workflow
+
+1. Read the supplied authentication log.
+2. Identify SSH `Failed password` events.
+3. Extract and validate each source IP address.
+4. Normalize addresses and count failed attempts per source.
+5. Compare each count with the configured threshold.
+6. Print the triage summary and optionally export JSON and/or CSV.
 
 ## Testing
 
-Run the automated test suite:
+Run the test suite locally:
 
 ```bash
 python -m unittest discover -v
 ```
 
-The tests cover failed-login counting, successful-login exclusion, malformed IPs, IPv6, invalid-user messages, file handling, threshold reporting, and JSON export.
+The tests cover IPv4 and IPv6 parsing, address normalization, successful-login exclusion, invalid addresses, missing files, threshold behavior, empty input, JSON/CSV output, and CLI exit codes.
 
-GitHub Actions runs the same test suite automatically on pushes and pull requests targeting `main`. Check the **Actions** tab for the actual run result.
+Every push and pull request targeting `main` triggers the GitHub Actions workflow. The workflow compiles the Python files and runs the unit tests on Python 3.11, 3.12, and 3.13. See the [latest workflow results](https://github.com/leylaahaciyeva707/python-soc-log-analyzer/actions).
 
 ## Project structure
 
@@ -113,49 +145,44 @@ python-soc-log-analyzer/
 ├── LICENSE
 ├── SECURITY.md
 ├── CONTRIBUTING.md
+├── CHANGELOG.md
 └── README.md
 ```
 
-## Detection logic
+## Current scope and limitations
 
-1. Read each line from the supplied authentication log.
-2. Match SSH failed-password events.
-3. Validate and normalize the source IP address.
-4. Count failed attempts for each source.
-5. Compare each count with the configured threshold.
-6. Display a triage alert and optionally export the results as JSON.
+- Supports common SSH `Failed password` log messages; other authentication formats may need additional parsers.
+- Counts are cumulative across the supplied file; time-window correlation is not implemented.
+- Does not correlate failed attempts with later successful logins.
+- Does not geolocate, block, or attribute source IP addresses.
+- Does not confirm whether an account or host has been compromised.
 
-## Limitations
+These boundaries are intentional: the tool reports observable log evidence and leaves final interpretation to the analyst.
 
-- Detection is based on the SSH `Failed password` message format.
-- Counts are cumulative for the entire supplied file; there is no time-window correlation yet.
-- The tool does not correlate failed attempts with later successful logins.
-- It does not identify users, geolocate IPs, block sources, or confirm compromise.
-- Different Linux distributions and authentication services may use different log formats.
+## Safe use and data handling
 
-## Security and privacy
+- Analyze only logs you own or are explicitly authorized to access.
+- Prefer synthetic or sanitized samples when sharing the project.
+- Review files before committing; authentication logs may contain usernames, IP addresses, hostnames, and operational details.
+- Never commit passwords, API tokens, private keys, or sensitive production logs.
 
-- Use synthetic logs or logs you are authorized to analyze.
-- Review log files before committing them; they can contain usernames, IP addresses, hostnames, and operational details.
-- Never commit credentials, access tokens, private keys, or sensitive production logs.
-- See [SECURITY.md](SECURITY.md) for responsible reporting guidance.
+See [SECURITY.md](SECURITY.md) for responsible vulnerability reporting.
 
 ## Roadmap
 
 - [ ] Add time-window-based brute-force detection.
 - [ ] Correlate repeated failures with subsequent successful logins.
-- [ ] Add CSV export.
 - [ ] Support additional authentication log formats.
 - [ ] Add structured severity levels and richer event context.
 
 ## Skills demonstrated
 
-`Python` · `Blue Team` · `SOC Fundamentals` · `Log Analysis` · `Regular Expressions` · `IP Address Validation` · `CLI` · `JSON` · `Unit Testing` · `GitHub Actions`
+`Python` · `Blue Team` · `SOC Fundamentals` · `SSH Log Analysis` · `Regular Expressions` · `IP Address Validation` · `CLI Design` · `JSON` · `CSV` · `Unit Testing` · `GitHub Actions`
 
 ## Author
 
 **Leyla Hacıyeva**  
-Computer Science student interested in cybersecurity, Blue Team operations, and Python security automation.
+Computer Science student focused on cybersecurity, Blue Team operations, and Python security automation.
 
 - GitHub: [@leylaahaciyeva707](https://github.com/leylaahaciyeva707)
 
@@ -163,6 +190,6 @@ Computer Science student interested in cybersecurity, Blue Team operations, and 
 
 <div align="center">
 
-**Built for learning, experimentation, and practical Blue Team skill development.**
+**Built for practical Blue Team learning and security automation.**
 
 </div>
