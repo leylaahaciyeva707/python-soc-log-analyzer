@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import ipaddress
 import json
 import re
 import sys
 from collections import Counter
+from io import StringIO
 from pathlib import Path
 from typing import Iterable
 
 FAILED_LOGIN_PATTERN = re.compile(
-    r"Failed password for (?:invalid user )?.+? from (?P<ip>\S+)",
+    r"Failed password for (?:invalid user )?.+? from (?P<ip>\\S+)",
     re.IGNORECASE,
 )
 DEFAULT_THRESHOLD = 5
@@ -20,7 +22,7 @@ DEFAULT_LOG_FILE = Path(__file__).with_name("auth.log")
 
 
 def extract_failed_login_ips(lines: Iterable[str]) -> Counter[str]:
-    """Return failed-login counts grouped by valid source IP address."""
+    """Return failed-login counts grouped by normalized, valid source IP."""
     attempts: Counter[str] = Counter()
 
     for line in lines:
@@ -34,8 +36,6 @@ def extract_failed_login_ips(lines: Iterable[str]) -> Counter[str]:
         except ValueError:
             continue
 
-        # SSH authentication logs may contain IPv6 too; preserve its
-        # normalized representation so equivalent addresses group together.
         attempts[str(address)] += 1
 
     return attempts
@@ -53,10 +53,19 @@ def analyze_logs(file_path: str | Path) -> Counter[str]:
         return extract_failed_login_ips(log_file)
 
 
+def _validate_report_options(threshold: int, top: int) -> None:
+    if threshold < 1:
+        raise ValueError("threshold must be at least 1")
+    if top < 1:
+        raise ValueError("top must be at least 1")
+
+
 def build_report(
     attempts: Counter[str], threshold: int = DEFAULT_THRESHOLD, top: int = 10
 ) -> str:
-    """Create a readable summary without making claims of confirmed compromise."""
+    """Create a readable triage summary; alerts are not proof of compromise."""
+    _validate_report_options(threshold, top)
+    alert_count = sum(count >= threshold for count in attempts.values())
     lines = [
         "SOC LOG ANALYZER",
         "=" * 40,
@@ -69,13 +78,11 @@ def build_report(
 
     if not attempts:
         lines.append("No matching failed-login events found.")
-        return "\n".join(lines)
+    else:
+        for ip, count in attempts.most_common(top):
+            status = "  [ALERT: threshold reached]" if count >= threshold else ""
+            lines.append(f"{ip:<39} {count:>5}{status}")
 
-    for ip, count in attempts.most_common(top):
-        status = "  [ALERT: threshold reached]" if count >= threshold else ""
-        lines.append(f"{ip:<39} {count:>5}{status}")
-
-    alert_count = sum(count >= threshold for count in attempts.values())
     lines.extend(
         [
             "",
@@ -84,6 +91,40 @@ def build_report(
         ]
     )
     return "\n".join(lines)
+
+
+def build_csv_report(attempts: Counter[str], threshold: int = DEFAULT_THRESHOLD) -> str:
+    """Serialize per-source counts as CSV for spreadsheet or SIEM workflows."""
+    if threshold < 1:
+        raise ValueError("threshold must be at least 1")
+
+    output = StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(("source_ip", "failed_attempts", "alert"))
+    for ip, count in attempts.most_common():
+        writer.writerow((ip, count, str(count >= threshold).lower()))
+    return output.getvalue()
+
+
+def build_json_report(attempts: Counter[str], threshold: int = DEFAULT_THRESHOLD) -> dict:
+    """Build a machine-readable report with explicit triage alert fields."""
+    if threshold < 1:
+        raise ValueError("threshold must be at least 1")
+
+    sources = [
+        {
+            "ip": ip,
+            "failed_attempts": count,
+            "alert": count >= threshold,
+        }
+        for ip, count in attempts.most_common()
+    ]
+    return {
+        "threshold": threshold,
+        "total_failed_attempts": sum(attempts.values()),
+        "alert_sources": sum(source["alert"] for source in sources),
+        "sources": sources,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -104,7 +145,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--json", dest="json_path", type=Path, metavar="PATH",
-        help="also export the counts and alerts as JSON",
+        help="export a machine-readable JSON report",
+    )
+    parser.add_argument(
+        "--csv", dest="csv_path", type=Path, metavar="PATH",
+        help="export per-source counts as CSV",
+    )
+    parser.add_argument(
+        "--fail-on-alert",
+        action="store_true",
+        help="exit with status 1 when at least one source reaches the threshold",
     )
     args = parser.parse_args(argv)
 
@@ -123,29 +173,32 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     print(build_report(attempts, threshold=args.threshold, top=args.top))
+    report = build_json_report(attempts, threshold=args.threshold)
 
     if args.json_path:
-        payload = {
-            "threshold": args.threshold,
-            "total_failed_attempts": sum(attempts.values()),
-            "sources": [
-                {
-                    "ip": ip,
-                    "failed_attempts": count,
-                    "alert": count >= args.threshold,
-                }
-                for ip, count in attempts.most_common()
-            ],
-        }
         try:
             args.json_path.write_text(
-                json.dumps(payload, indent=2) + "\n", encoding="utf-8"
+                json.dumps(report, indent=2) + "\n", encoding="utf-8"
             )
         except OSError as error:
             print(f"Error: could not write JSON report: {error}", file=sys.stderr)
             return 2
         print(f"JSON report saved to: {args.json_path}")
 
+    if args.csv_path:
+        try:
+            args.csv_path.write_text(
+                build_csv_report(attempts, threshold=args.threshold),
+                encoding="utf-8",
+                newline="",
+            )
+        except OSError as error:
+            print(f"Error: could not write CSV report: {error}", file=sys.stderr)
+            return 2
+        print(f"CSV report saved to: {args.csv_path}")
+
+    if args.fail_on_alert and report["alert_sources"]:
+        return 1
     return 0
 
 
