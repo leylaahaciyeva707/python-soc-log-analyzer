@@ -28,6 +28,7 @@ def analyze_logs(file_path):
 
     except FileNotFoundError:
         print("Error: Log file not found.")
+    return failed_attempts
 
 if __name__ == "__main__":
     analyze_logs("auth.log")
